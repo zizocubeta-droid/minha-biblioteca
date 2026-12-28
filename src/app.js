@@ -23,7 +23,16 @@ const edicao = l => [l.edicao && (/^\d+$/.test(l.edicao) ? l.edicao + 'ª ediç�
 const comVol = l => nome(l) + (l.volume ? ', vol. ' + l.volume : '');
 
 let tAviso;
-function avisar(t, ms = 3500) { const a = $('#aviso'); a.textContent = t; a.className = 'on'; clearTimeout(tAviso); tAviso = setTimeout(() => a.className = '', ms); }
+function avisar(t, ms = 3500, acao) {
+  const a = $('#aviso'); a.textContent = t; a.className = acao ? 'on acao' : 'on'; clearTimeout(tAviso); tAviso = setTimeout(() => a.className = '', ms);
+  if (acao) { const b = document.createElement('button'); b.textContent = acao[0]; b.onclick = () => { a.className = ''; acao[1](); }; a.append(b); }
+}
+// Exclui e deixa desfazer por alguns segundos.
+async function excluir(l) {
+  const copia = { ...l };
+  await base.apagar(l.id); livros = livros.filter(x => x.id !== l.id); est.sessao = est.sessao.filter(s => s.id !== l.id);
+  avisar(`“${l.titulo || 'Livro'}” excluído`, 9000, ['Desfazer', async () => { try { focar(copia.id); await base.salvar(copia); avisar('Livro de volta à estante'); if (telaAtual === 'conferir') rota(); } catch (e) { falhou(e); } }]);
+}
 const falhou = e => { console.error(e); avisar(e?.code === 'permission-denied' ? 'A nuvem recusou o acesso. Confira se o e-mail nas regras do Firestore é o desta conta.' : 'Não foi possível concluir: ' + (e?.message || e), 7000); };
 
 function novo(d = {}) { const t = Date.now(); return { id: crypto.randomUUID(), status: 'conferir', extras: {}, fontes: [], criado: t, alterado: t, ...d }; }
@@ -192,7 +201,7 @@ function ficha(id, fila) {
   <label class="bt">${'Fotografar capa'}<input id="fc" type="file" accept="image/*" capture="environment" hidden></label></div></header>
   ${l.status === 'naoencontrado' ? '<p class="nota">As bases consultadas não têm este ISBN. Preencha o que quiser guardar.</p>' : l.fontes?.length ? `<p class="nota">Dados de ${esc(l.fontes.join(', '))}. Confira a edição, que costuma faltar.</p>` : ''}
   <form id="f" class="campos"><fieldset class="area4"><legend>Área</legend>${Object.entries(A).map(([k, a]) => `<label style="background:${a.c[0][0]};color:${a.c[0][2]}"><input type="radio" name="area" value="${k}" ${l.area === k ? 'checked' : ''}>${a.n}</label>`).join('')}</fieldset>${CAMPOS.map(c => inp(c, l[c[0]])).join('')}${extras.map(c => inp([c, c, 'text', 'l'], l.extras?.[c], true)).join('')}<datalist id="cols">${cols.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
-  <div class="fim"><button class="bt forte">${fila ? 'Salvar e ver o próximo' : 'Salvar'}</button>${id && l.isbn ? '<button type="button" class="bt" id="re">Buscar dados de novo</button>' : ''}${id ? '<button type="button" class="bt perigo" id="ap">Excluir</button>' : ''}</div></form>
+  <div class="fim"><button class="bt forte">${fila ? 'Salvar e ver o próximo' : 'Salvar'}</button>${id && l.isbn ? '<button type="button" class="bt" id="re">Buscar dados de novo</button>' : ''}${id ? '<button type="button" class="bt perigo" id="ap">Excluir livro</button>' : ''}</div></form>
   ${id && l.colecao ? `<details class="serie"><summary>Criar os outros volumes desta coleção</summary><p>Copia autor, editora, edição e ano para volumes sem código próprio.</p><form id="fs"><label>Do volume<input name="a" inputmode="numeric" value="${(numeroVolume(l.volume) || 1) + 1}"></label><label>Até o volume<input name="b" inputmode="numeric" value="${esc(l.totalVolumes || '')}"></label><button class="bt">Criar volumes</button></form></details>` : ''}`;
   const pinta = () => $('#fcapa').innerHTML = `<div class="cp">${capaDe({ ...ver(l), l: { capa } })}</div>`; pinta();
   const coletar = () => { const m = { ...l, capa: capa || livros.find(y => y.id === l.id)?.capa || '', extras: { ...l.extras } }; for (const e of $('#f').elements) if (e.name && (e.type !== 'radio' || e.checked)) { const v = e.value.trim(); if ('ex' in e.dataset) m.extras[e.name] = v; else m[e.name] = v; } return m; };
@@ -209,7 +218,7 @@ function ficha(id, fila) {
   };
   $('.area4').onchange = e => { l.area = e.target.value; pintar(l.area); pinta(); };
   if ($('#re')) $('#re').onclick = async () => { const antes = l.status; avisar('Buscando dados', 15000); await completar(id); const d = livros.find(x => x.id === id); if (antes === 'ok' && d) await gravar({ ...d, status: 'ok' }); avisar(d?.fontes?.length ? 'Campos vazios completados' : 'Nenhuma base respondeu com este livro'); rota(); };
-  if ($('#ap')) $('#ap').onclick = async () => { if (!confirm(`Excluir “${comVol(l)}” do acervo? Isso não pode ser desfeito.`)) return; try { await base.apagar(id); livros = livros.filter(x => x.id !== id); avisar('Livro excluído'); fila ? rota() : location.hash = '#/'; } catch (x) { falhou(x); } };
+  if ($('#ap')) $('#ap').onclick = async () => { if (!confirm(`Excluir “${comVol(l)}” do acervo?`)) return; try { await excluir(livros.find(x => x.id === id) || l); fila ? rota() : location.hash = '#/'; } catch (x) { falhou(x); } };
   if ($('#fs')) $('#fs').onsubmit = async e => {
     e.preventDefault(); const a = +e.target.a.value, b = +e.target.b.value;
     if (!(a > 0 && b >= a && b - a < 200)) return avisar('Informe um intervalo válido de volumes.');
@@ -275,7 +284,7 @@ function rota() {
   const [, r, id] = (location.hash || '#/').split('/'); telaAtual = r || '';
   if (telaAtual !== '') { pintar('j'); scrollTo(0, 0); }
   const T = { ler, capas, lista: acervo, colecoes, ajustes: telaAjustes, novo: () => ficha(), conferir, livro: () => ficha(id) };
-  if (T[telaAtual]) T[telaAtual](); else { telaAtual = ''; casaViva = casa(tela, { livros: () => livros, gravar, avisar, falhou }); }
+  if (T[telaAtual]) T[telaAtual](); else { telaAtual = ''; casaViva = casa(tela, { livros: () => livros, gravar, avisar, falhou, excluir }); }
 }
 let pronto = false;
 function mudou(ls, a) {

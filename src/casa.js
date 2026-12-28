@@ -119,8 +119,17 @@ export function casa(tela, x) {
     ${l.sinopse ? `<article><h2>Sinopse</h2><p id="sin">${esc(l.sinopse)}</p><button id="mais" class="lk" hidden>Ler mais</button><small>Texto de divulgação. Fonte: ${esc(l.sinopseFonte || 'base de dados')}.</small></article>` : ''}
     <form id="fr"><h2>Minha resenha</h2><div class="est5" role="radiogroup" aria-label="Minha nota">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" data-n="${n}" aria-label="${n} de 5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.800l3.100 6.600 7.200.9-5.300 5 1.400 7.200L12 18l-6.400 3.500L7 14.300l-5.300-5 7.200-.9z"/></svg></button>`).join('')}</div>
     <textarea id="res" rows="4" maxlength="3000" aria-label="Minha resenha" placeholder="O que ficou deste livro para você?">${esc(l.resenha)}</textarea><div class="rl"><label>Lido em <input id="lido" type="date" value="${esc(l.lidoEm)}"></label><span id="sv" aria-live="polite"></span></div></form>
-    <div class="fch"><h2>Ficha</h2><dl>${fi.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="acoes"><a class="bt" href="#/livro/${esc(l.id)}">Editar ficha</a><label class="bt">${capaOk(l.capa) ? 'Trocar capa' : 'Fotografar capa'}<input id="fcap" type="file" accept="image/*" hidden></label></div></div></div>`;
+    <div class="fch"><h2>Ficha</h2><dl>${fi.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="acoes"><a class="bt" href="#/livro/${esc(l.id)}">Editar ficha</a><label class="bt">${capaOk(l.capa) ? 'Trocar capa' : 'Fotografar capa'}<input id="fcap" type="file" accept="image/*" hidden></label><button type="button" class="bt perigo" id="exc">Excluir livro</button></div><div id="cexc" class="cexc" role="group" aria-label="Confirmar exclusão" hidden><p>Excluir este livro da estante, em todos os aparelhos?</p><button type="button" class="bt exs" id="exs">Sim, excluir</button><button type="button" class="bt" id="exn">Cancelar</button></div></div></div>`;
     D.scrollTop = 0; $('fl').onclick = alternar;
+    $('exc').onclick = () => { $('cexc').hidden = false; $('cexc').scrollIntoView({ block: 'nearest', behavior: calmo ? 'auto' : 'smooth' }); $('exn').focus({ preventScroll: true }); };
+    $('exn').onclick = () => { $('cexc').hidden = true; $('exc').focus(); };
+    $('exs').onclick = async () => {
+      const at = x.livros().find(y => y.id === l.id) || l, viz = [B[sel + 1], B[sel - 1]].find(y => y && !y.vao);
+      $('exs').disabled = true;
+      await new Promise(r => { addEventListener('popstate', r, { once: true }); history.back(); });
+      ultimo = viz ? viz.id : null;
+      try { await x.excluir(at); } catch (z) { x.falhou(z); }
+    };
     $('fcap').onchange = async e => { try { const c = await reduzirFoto(e.target.files[0]), n = { ...x.livros().find(y => y.id === l.id), capa: c }; b.l = n; await x.gravar(n); $('arte').innerHTML = capa(b) + '<div class="brilho"></div>'; x.avisar('Capa salva'); } catch (z) { x.falhou(z); } };
     const s = $('sin'); if (s && s.scrollHeight > s.clientHeight + 4) { $('mais').hidden = false; $('mais').onclick = () => { const v = s.classList.toggle('tudo'); $('mais').textContent = v ? 'Mostrar menos' : 'Ler mais'; }; }
     let nota = +l.nota || 0, tm; const est5 = () => D.querySelectorAll('.est5 button').forEach(e => { e.classList.toggle('on', +e.dataset.n <= nota); e.setAttribute('aria-checked', +e.dataset.n === nota); }); est5();
