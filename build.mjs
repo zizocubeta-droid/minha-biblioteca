@@ -1,0 +1,11 @@
+import { build } from 'esbuild'; import fs from 'node:fs'; import crypto from 'node:crypto';
+fs.rmSync('docs', { recursive: true, force: true }); fs.cpSync('public', 'docs', { recursive: true });
+await build({ entryPoints: { app: 'src/app.js', nuvem: 'src/nuvem.js' }, bundle: true, minify: true, format: 'esm', target: 'es2021', outdir: 'docs', external: ['./nuvem.js'], legalComments: 'none' });
+fs.copyFileSync('src/app.css', 'docs/app.css');
+fs.copyFileSync('node_modules/zxing-wasm/dist/reader/zxing_reader.wasm', 'docs/zxing_reader.wasm');
+fs.copyFileSync('node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2', 'docs/archivo.woff2');
+fs.writeFileSync('docs/.nojekyll', '');
+const arq = fs.readdirSync('docs').filter(f => !['sw.js', '.nojekyll'].includes(f)).sort(), h = crypto.createHash('sha1');
+arq.forEach(f => h.update(fs.readFileSync('docs/' + f)));
+let sw = fs.readFileSync('docs/sw.js', 'utf8').replace('__VERSAO__', h.digest('hex').slice(0, 10)).replace('__ARQUIVOS__', JSON.stringify(['./', ...arq.map(f => './' + f)]));
+fs.writeFileSync('docs/sw.js', sw); console.log(arq.map(f => f + ' ' + fs.statSync('docs/' + f).size).join('\n'));
