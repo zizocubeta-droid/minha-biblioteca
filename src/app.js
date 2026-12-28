@@ -1,8 +1,8 @@
 import { normalizar, numeroVolume } from './isbn.js';
-import { buscar } from './busca.js';
+import { buscar, buscarCapa } from './busca.js';
 import { local, livrosDoAparelho, limparAparelho } from './dados.js';
 import { lerQuadro, lerFoto } from './leitor.js';
-import { A, ver, cor, capa as capaDe, nome as nomeV, esc, chave, capaOk, hs, sugerirArea, semImagemQuebrada } from './visual.js';
+import { A, ver, cor, capa as capaDe, nome as nomeV, esc, chave, capaOk, hs, sugerirArea, semImagemQuebrada, reduzirFoto } from './visual.js';
 import { casa, focar, pintar, arrumar } from './casa.js';
 
 const $ = (s, r = document) => r.querySelector(s), tela = $('#tela');
@@ -47,6 +47,18 @@ async function completar(id) {
 async function completarPendentes() {
   const f = livros.filter(l => l.status === 'pendente' && l.isbn).map(l => l.id);
   for (let i = 0; i < f.length; i += 3) await Promise.all(f.slice(i, i + 3).map(completar));
+}
+// Livros já cadastrados sem capa: procura uma vez, em segundo plano.
+let procurando = false;
+async function capasQueFaltam() {
+  if (procurando || !navigator.onLine) return; procurando = true;
+  try {
+    for (const { id, isbn } of livros.filter(l => l.isbn && !l.capa && !l.capaTentada && l.status !== 'pendente')) {
+      const c = await buscarCapa(isbn), l = livros.find(y => y.id === id);
+      if (c === null) continue;
+      if (l && !l.capa) await gravar({ ...l, capa: c, capaTentada: true });
+    }
+  } catch (e) { console.error(e); } finally { procurando = false; }
 }
 const STATUS = { conferir: 'Conferir', pendente: 'Buscar dados', naoencontrado: 'Preencher' };
 
@@ -177,8 +189,8 @@ function ficha(id, fila) {
   <div class="fim"><button class="bt forte">${fila ? 'Salvar e ver o próximo' : 'Salvar'}</button>${id && l.isbn ? '<button type="button" class="bt" id="re">Buscar dados de novo</button>' : ''}${id ? '<button type="button" class="bt perigo" id="ap">Excluir</button>' : ''}</div></form>
   ${id && l.colecao ? `<details class="serie"><summary>Criar os outros volumes desta coleção</summary><p>Copia autor, editora, edição e ano para volumes sem código próprio.</p><form id="fs"><label>Do volume<input name="a" inputmode="numeric" value="${(numeroVolume(l.volume) || 1) + 1}"></label><label>Até o volume<input name="b" inputmode="numeric" value="${esc(l.totalVolumes || '')}"></label><button class="bt">Criar volumes</button></form></details>` : ''}`;
   const pinta = () => $('#fcapa').innerHTML = `<div class="cp">${capaDe({ ...ver(l), l: { capa } })}</div>`; pinta();
-  const coletar = () => { const m = { ...l, capa: capa || '', extras: { ...l.extras } }; for (const e of $('#f').elements) if (e.name && (e.type !== 'radio' || e.checked)) { const v = e.value.trim(); if ('ex' in e.dataset) m.extras[e.name] = v; else m[e.name] = v; } return m; };
-  $('#fc').onchange = async e => { try { const b = await createImageBitmap(e.target.files[0], { imageOrientation: 'from-image' }), k = Math.min(1, 420 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * k; c.height = b.height * k; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); capa = c.toDataURL('image/jpeg', .72); pinta(); } catch (x) { falhou(x); } };
+  const coletar = () => { const m = { ...l, capa: capa || livros.find(y => y.id === l.id)?.capa || '', extras: { ...l.extras } }; for (const e of $('#f').elements) if (e.name && (e.type !== 'radio' || e.checked)) { const v = e.value.trim(); if ('ex' in e.dataset) m.extras[e.name] = v; else m[e.name] = v; } return m; };
+  $('#fc').onchange = async e => { try { capa = await reduzirFoto(e.target.files[0]); pinta(); } catch (x) { falhou(x); } };
   $('#f').onsubmit = async e => {
     e.preventDefault(); const m = coletar();
     if (!m.titulo) return avisar('Informe ao menos o título.'), $('[name=titulo]').focus();
@@ -262,7 +274,7 @@ function rota() {
 let pronto = false;
 function mudou(ls, a) {
   livros = [...ls]; ajustes = a || {};
-  if (!pronto) { pronto = true; rota(); return; }
+  if (!pronto) { pronto = true; rota(); setTimeout(capasQueFaltam, 4000); return; }
   if (casaViva) casaViva.atualizar(); else if (telaAtual === 'lista') lista(); else if (telaAtual === 'capas') capas(); else if (telaAtual === 'ler') atualizarSessao(); else if (telaAtual === 'colecoes') colecoes();
   // Fichas e Ajustes não são redesenhados, para não apagar o que está sendo digitado.
 }
