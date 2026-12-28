@@ -17,11 +17,12 @@ function caixa(s, nome) {
   return nome ? s.replace(/(^|[\s.'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/ (De|Da|Do|Das|Dos|E) /g, m => m.toLowerCase())
     : s[0].toUpperCase() + s.slice(1);
 }
+const texto = s => String(s || '').replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim().slice(0, 4000);
 const autores = a => (a || []).map(x => caixa(x, true)).filter(Boolean).join('; ');
 const fontes = {
   async 'BrasilAPI'(i) {
     const b = await json(`https://brasilapi.com.br/api/isbn/v1/${i}`); if (!b?.title) return null;
-    return limpo({ titulo: caixa(b.title), subtitulo: caixa(b.subtitle), autor: autores(b.authors), editora: caixa(b.publisher, true), ano: ano(b.year), paginas: b.page_count || '', assunto: (b.subjects || []).slice(0, 3).join('; '), capa: b.cover_url });
+    return limpo({ titulo: caixa(b.title), subtitulo: caixa(b.subtitle), autor: autores(b.authors), editora: caixa(b.publisher, true), ano: ano(b.year), paginas: b.page_count || '', assunto: (b.subjects || []).slice(0, 3).join('; '), capa: b.cover_url, sinopse: texto(b.synopsis) });
   },
   async 'Google Books'(i) {
     const k = window.BIBLIOTECA_CONFIG?.googleBooksKey;
@@ -29,7 +30,7 @@ const fontes = {
     const i10 = para10(i);
     const v = g?.items?.map(x => x.volumeInfo).find(x => x.industryIdentifiers?.some(d => d.identifier === i || d.identifier === i10));
     if (!v?.title) return null;
-    return limpo({ titulo: caixa(v.title), subtitulo: caixa(v.subtitle), autor: autores(v.authors), editora: v.publisher, ano: ano(v.publishedDate), paginas: v.pageCount || '', assunto: (v.categories || []).join('; '), idioma: v.language, capa: v.imageLinks?.thumbnail?.replace(/^http:/, 'https:') });
+    return limpo({ titulo: caixa(v.title), subtitulo: caixa(v.subtitle), autor: autores(v.authors), editora: v.publisher, ano: ano(v.publishedDate), paginas: v.pageCount || '', assunto: (v.categories || []).join('; '), idioma: v.language, sinopse: texto(v.description), capa: v.imageLinks?.thumbnail?.replace(/^http:/, 'https:') });
   },
   async 'Open Library'(i) {
     const d = (await json(`https://openlibrary.org/api/books?bibkeys=ISBN:${i}&format=json&jscmd=data`))?.['ISBN:' + i]; if (!d?.title) return null;
@@ -46,15 +47,15 @@ export async function buscar(isbn) {
     if (r.status === 'rejected') return falhas.push(ordem[k]);
     if (!r.value) return;
     usadas.push(ordem[k]);
-    for (const c in r.value) if (!dados[c]) dados[c] = r.value[c];
+    for (const c in r.value) if (!dados[c]) { dados[c] = r.value[c]; if (c === 'sinopse') dados.sinopseFonte = ordem[k]; }
   });
-  const texto = `${dados.titulo || ''} ${dados.subtitulo || ''}`;
-  const ed = texto.match(/(\d{1,3})\s*[ªºa]?\.?\s*ed(?:i[cç][aã]o|\b)/i); if (ed) dados.edicao = ed[1];
-  const vol = texto.match(/\b(?:vol(?:ume)?|v)\b\.?\s*(\d{1,3}|[IVXLC]+)\b/i); if (vol) dados.volume = vol[1];
+  const tit = `${dados.titulo || ''} ${dados.subtitulo || ''}`;
+  const ed = tit.match(/(\d{1,3})\s*[ªºa]?\.?\s*ed(?:i[cç][aã]o|\b)/i); if (ed) dados.edicao = ed[1];
+  const vol = tit.match(/\b(?:vol(?:ume)?|v)\b\.?\s*(\d{1,3}|[IVXLC]+)\b/i); if (vol) dados.volume = vol[1];
   // Volume e edição já têm campo próprio: saem do título.
   if (dados.titulo) {
     const t = dados.titulo.replace(/[\s,:;–-]*\(?\d{1,3}\s*[ªºa]?\.?\s*ed(?:i[cç][aã]o|\b)\.?\)?/i, '').replace(/[\s,:;–-]*\(?\b(?:vol(?:ume)?|v)\b\.?\s*(?:\d{1,3}|[IVXLC]+)\b\)?/i, '').trim();
-    if (t) dados.titulo = t;
+    if (t) dados.titulo = t.replace(/\s+[-–—]\s+/, ': ');
   }
   // O Google sem chave costuma recusar por cota; sozinho, isso não deixa o livro pendente.
   const pendente = falhas.length === ordem.length || falhas.some(f => f !== 'Google Books');

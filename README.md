@@ -1,4 +1,4 @@
-# Minha biblioteca
+# Iolega Livros
 
 Aplicativo web pessoal para catalogar livros pelo código de barras. Funciona em qualquer navegador, no celular ou no computador, e não depende do Claude.
 
