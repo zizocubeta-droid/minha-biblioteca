@@ -135,3 +135,7 @@ input,textarea,select{border-radius:2px}.lista .mc{width:48px;height:70px;flex:n
 @media(min-width:701px){#app.lendo #cena{--l:min(20vw,22vh,240px)}}
 #aviso.acao{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:4px}#aviso.acao.on{pointer-events:auto}#aviso button{min-height:44px;padding:0 8px;font-weight:750;color:#fff;text-decoration:underline}
 .cexc{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;background:#f6e3e4;margin-top:4px}.cexc p{grid-column:1/-1;margin:0;font-weight:650}#leitura .exs{background:#a2353b;border-color:#a2353b;color:#fff}#leitura .perigo{border-color:transparent;color:#a2353b}
+.cam{position:fixed;inset:0;z-index:30;background:#132930;color:#fff;display:grid;grid-template-rows:minmax(0,1fr) auto auto;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+.cvis{position:relative;overflow:hidden;display:grid;place-items:center}.cvis video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cvis img{max-width:86%;max-height:92%;object-fit:contain}
+.mold{position:relative;height:min(86%,calc(80vw*1.47));aspect-ratio:1/1.47;border:3px solid #fff;box-shadow:0 0 0 100vmax #13293099}
+.cam p{margin:0;padding:12px 16px;text-align:center;font-weight:650}.cb{display:flex;gap:8px;padding:0 16px;justify-content:center}.cb .bt{flex:1;max-width:220px;color:#fff;border-color:#fff;padding:10px 6px}.cb .forte{background:#E2BB73;border-color:#E2BB73;color:#132930;flex:1.4}.cb .forte:disabled{opacity:.5}.cam :focus-visible{outline-color:#fff}

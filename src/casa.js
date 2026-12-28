@@ -1,5 +1,6 @@
 // Tela principal: palco com o livro em 3D, estante deslizante, leitura (sinopse e resenha) e parede de áreas.
-import { A, ver, cor, nome, capa, esc, chave, hs, semImagemQuebrada, reduzirFoto, capaOk } from './visual.js';
+import { A, ver, cor, nome, capa, esc, chave, hs, semImagemQuebrada, capaOk } from './visual.js';
+import { pedirCapa } from './camera.js';
 import { numeroVolume } from './isbn.js';
 const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches, esp = ms => new Promise(r => setTimeout(r, ms));
 const IC = { busca: '<path d="M10 3a7 7 0 1 0 4.2 12.600l5.100 5.100 1.800-1.800-5.100-5.100A7 7 0 0 0 10 3zm0 2.500a4.500 4.500 0 1 1 0 9 4.500 4.500 0 0 1 0-9z"/>', capas: '<path d="M3 3h5v8H3zM10 3h5v8h-5zM17 3h4v8h-4zM3 13h5v8H3zM10 13h5v8h-5zM17 13h4v8h-4z"/>', aj: '<path d="M3 6h10V3.500h3V6h5v2.500h-5V11h-3V8.500H3zM3 15.500h4V13h3v2.500h11V18H10v2.500H7V18H3z"/>' };
@@ -89,7 +90,7 @@ export function casa(tela, x) {
   }
   // Abrir entra no histórico: o botão Voltar do celular fecha o livro em vez de sair do aplicativo.
   const alternar = () => { if (aberto) history.back(); else if (B[sel] && !B[sel].vao) { history.pushState({ livro: 1 }, ''); mostrar(true); } };
-  on(window, 'popstate', () => { if (aberto) mostrar(false); });
+  on(window, 'popstate', () => { if (aberto && !history.state?.livro) mostrar(false); });
   on(P, 'pointerdown', e => { pg = { x: e.clientX, y: e.clientY, ry, rx, m: 0, lx: e.clientX }; P.setPointerCapture(e.pointerId); });
   on(P, 'pointermove', e => { if (!pg) return; const dx = e.clientX - pg.x, dy = e.clientY - pg.y; pg.m = Math.max(pg.m, Math.hypot(dx, dy)); vy = (e.clientX - pg.lx) * .4; pg.lx = e.clientX; ry = pg.ry + dx * .55; rx = Math.max(-28, Math.min(34, pg.rx - dy * .3)); girar(); });
   const solta = e => { if (!pg) return; const m = pg.m; pg = null; ry = ((ry + 180) % 360 + 360) % 360 - 180; if (m < 6 && e.type === 'pointerup') { const r = L.getBoundingClientRect(); if (e.clientX > r.left - 30 && e.clientX < r.right + 30 && e.clientY > r.top - 20 && e.clientY < r.bottom + 20) alternar(); } girar(); };
@@ -119,7 +120,7 @@ export function casa(tela, x) {
     ${l.sinopse ? `<article><h2>Sinopse</h2><p id="sin">${esc(l.sinopse)}</p><button id="mais" class="lk" hidden>Ler mais</button><small>Texto de divulgação. Fonte: ${esc(l.sinopseFonte || 'base de dados')}.</small></article>` : ''}
     <form id="fr"><h2>Minha resenha</h2><div class="est5" role="radiogroup" aria-label="Minha nota">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" data-n="${n}" aria-label="${n} de 5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.800l3.100 6.600 7.200.9-5.300 5 1.400 7.200L12 18l-6.400 3.500L7 14.300l-5.300-5 7.200-.9z"/></svg></button>`).join('')}</div>
     <textarea id="res" rows="4" maxlength="3000" aria-label="Minha resenha" placeholder="O que ficou deste livro para você?">${esc(l.resenha)}</textarea><div class="rl"><label>Lido em <input id="lido" type="date" value="${esc(l.lidoEm)}"></label><span id="sv" aria-live="polite"></span></div></form>
-    <div class="fch"><h2>Ficha</h2><dl>${fi.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="acoes"><a class="bt" href="#/livro/${esc(l.id)}">Editar ficha</a><label class="bt">${capaOk(l.capa) ? 'Trocar capa' : 'Fotografar capa'}<input id="fcap" type="file" accept="image/*" hidden></label><button type="button" class="bt perigo" id="exc">Excluir livro</button></div><div id="cexc" class="cexc" role="group" aria-label="Confirmar exclusão" hidden><p>Excluir este livro da estante, em todos os aparelhos?</p><button type="button" class="bt exs" id="exs">Sim, excluir</button><button type="button" class="bt" id="exn">Cancelar</button></div></div></div>`;
+    <div class="fch"><h2>Ficha</h2><dl>${fi.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="acoes"><a class="bt" href="#/livro/${esc(l.id)}">Editar ficha</a><button type="button" class="bt" id="fcap">${capaOk(l.capa) ? 'Trocar capa' : 'Fotografar capa'}</button><button type="button" class="bt perigo" id="exc">Excluir livro</button></div><div id="cexc" class="cexc" role="group" aria-label="Confirmar exclusão" hidden><p>Excluir este livro da estante, em todos os aparelhos?</p><button type="button" class="bt exs" id="exs">Sim, excluir</button><button type="button" class="bt" id="exn">Cancelar</button></div></div></div>`;
     D.scrollTop = 0; $('fl').onclick = alternar;
     $('exc').onclick = () => { $('cexc').hidden = false; $('cexc').scrollIntoView({ block: 'nearest', behavior: calmo ? 'auto' : 'smooth' }); $('exn').focus({ preventScroll: true }); };
     $('exn').onclick = () => { $('cexc').hidden = true; $('exc').focus(); };
@@ -130,7 +131,10 @@ export function casa(tela, x) {
       ultimo = viz ? viz.id : null;
       try { await x.excluir(at); } catch (z) { x.falhou(z); }
     };
-    $('fcap').onchange = async e => { try { const c = await reduzirFoto(e.target.files[0]), n = { ...x.livros().find(y => y.id === l.id), capa: c }; b.l = n; await x.gravar(n); $('arte').innerHTML = capa(b) + '<div class="brilho"></div>'; x.avisar('Capa salva'); } catch (z) { x.falhou(z); } };
+    $('fcap').onclick = async () => {
+      const c = await pedirCapa(x.avisar); if (!c) return;
+      try { const n = { ...x.livros().find(y => y.id === l.id), capa: c }; b.l = n; await x.gravar(n); if (!vivo || B[sel]?.id !== b.id) return; $('arte').innerHTML = capa(b) + '<div class="brilho"></div>'; if ($('fcap')) $('fcap').textContent = 'Trocar capa'; x.avisar('Capa salva'); } catch (z) { x.falhou(z); }
+    };
     const s = $('sin'); if (s && s.scrollHeight > s.clientHeight + 4) { $('mais').hidden = false; $('mais').onclick = () => { const v = s.classList.toggle('tudo'); $('mais').textContent = v ? 'Mostrar menos' : 'Ler mais'; }; }
     let nota = +l.nota || 0, tm; const est5 = () => D.querySelectorAll('.est5 button').forEach(e => { e.classList.toggle('on', +e.dataset.n <= nota); e.setAttribute('aria-checked', +e.dataset.n === nota); }); est5();
     const id = l.id, guardar = async () => { clearTimeout(tm); tm = 0; const at = x.livros().find(y => y.id === id), r = $('res'); if (!at || !r) return; const n = { ...at, resenha: r.value.trim(), nota, lidoEm: $('lido').value }; b.l = n; try { await x.gravar(n); if ($('sv')) $('sv').textContent = 'Salvo'; } catch (e) { x.falhou(e); } };

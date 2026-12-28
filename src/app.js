@@ -2,7 +2,8 @@ import { normalizar, numeroVolume } from './isbn.js';
 import { buscar, buscarCapa, buscarGoogle } from './busca.js';
 import { local, livrosDoAparelho, limparAparelho } from './dados.js';
 import { lerQuadro, lerFoto } from './leitor.js';
-import { A, ver, cor, capa as capaDe, nome as nomeV, esc, chave, capaOk, hs, sugerirArea, semImagemQuebrada, reduzirFoto } from './visual.js';
+import { A, ver, cor, capa as capaDe, nome as nomeV, esc, chave, capaOk, hs, sugerirArea, semImagemQuebrada } from './visual.js';
+import { pedirCapa } from './camera.js';
 import { casa, focar, pintar, arrumar } from './casa.js';
 
 const $ = (s, r = document) => r.querySelector(s), tela = $('#tela');
@@ -198,14 +199,14 @@ function ficha(id, fila) {
   const cols = [...new Set(livros.map(x => x.colecao).filter(Boolean))], extras = ajustes.campos || [];
   const inp = ([k, r, t, g], v, ex) => `<label class="${g || ''}">${esc(r)}${t === 'area' ? `<textarea name="${esc(k)}" rows="3">${esc(v)}</textarea>` : `<input name="${esc(k)}" ${ex ? 'data-ex' : ''} value="${esc(v)}" autocomplete="off" ${/^(ano|paginas|totalVolumes)$/.test(k) ? 'inputmode="numeric"' : ''} ${k === 'colecao' ? 'list="cols"' : ''}>`}</label>`;
   tela.innerHTML = `${volta}<header class="topo ficha"><div class="fcapa" id="fcapa"></div><div><h1>${id ? esc(comVol(l)) : 'Novo livro'}</h1><p>${fila ? `${fila} a conferir` : esc(l.autor || '')}</p>
-  <label class="bt">${'Fotografar capa'}<input id="fc" type="file" accept="image/*" capture="environment" hidden></label></div></header>
+  <button type="button" class="bt" id="fc">${capaOk(capa) ? 'Trocar capa' : 'Fotografar capa'}</button></div></header>
   ${l.status === 'naoencontrado' ? '<p class="nota">As bases consultadas não têm este ISBN. Preencha o que quiser guardar.</p>' : l.fontes?.length ? `<p class="nota">Dados de ${esc(l.fontes.join(', '))}. Confira a edição, que costuma faltar.</p>` : ''}
   <form id="f" class="campos"><fieldset class="area4"><legend>Área</legend>${Object.entries(A).map(([k, a]) => `<label style="background:${a.c[0][0]};color:${a.c[0][2]}"><input type="radio" name="area" value="${k}" ${l.area === k ? 'checked' : ''}>${a.n}</label>`).join('')}</fieldset>${CAMPOS.map(c => inp(c, l[c[0]])).join('')}${extras.map(c => inp([c, c, 'text', 'l'], l.extras?.[c], true)).join('')}<datalist id="cols">${cols.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
   <div class="fim"><button class="bt forte">${fila ? 'Salvar e ver o próximo' : 'Salvar'}</button>${id && l.isbn ? '<button type="button" class="bt" id="re">Buscar dados de novo</button>' : ''}${id ? '<button type="button" class="bt perigo" id="ap">Excluir livro</button>' : ''}</div></form>
   ${id && l.colecao ? `<details class="serie"><summary>Criar os outros volumes desta coleção</summary><p>Copia autor, editora, edição e ano para volumes sem código próprio.</p><form id="fs"><label>Do volume<input name="a" inputmode="numeric" value="${(numeroVolume(l.volume) || 1) + 1}"></label><label>Até o volume<input name="b" inputmode="numeric" value="${esc(l.totalVolumes || '')}"></label><button class="bt">Criar volumes</button></form></details>` : ''}`;
   const pinta = () => $('#fcapa').innerHTML = `<div class="cp">${capaDe({ ...ver(l), l: { capa } })}</div>`; pinta();
   const coletar = () => { const m = { ...l, capa: capa || livros.find(y => y.id === l.id)?.capa || '', extras: { ...l.extras } }; for (const e of $('#f').elements) if (e.name && (e.type !== 'radio' || e.checked)) { const v = e.value.trim(); if ('ex' in e.dataset) m.extras[e.name] = v; else m[e.name] = v; } return m; };
-  $('#fc').onchange = async e => { try { capa = await reduzirFoto(e.target.files[0]); pinta(); } catch (x) { falhou(x); } };
+  $('#fc').onclick = async () => { const c = await pedirCapa(avisar); if (c) { capa = c; pinta(); $('#fc').textContent = 'Trocar capa'; avisar('Toque em Salvar para guardar a capa'); } };
   $('#f').onsubmit = async e => {
     e.preventDefault(); const m = coletar();
     if (!m.titulo) return avisar('Informe ao menos o título.'), $('[name=titulo]').focus();
