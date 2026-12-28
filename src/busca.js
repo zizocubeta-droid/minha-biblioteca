@@ -49,6 +49,8 @@ export async function buscarCapa(isbn) {
   if (n && n[0] > 60) return o;
   return m && n && m[0] ? '' : null;
 }
+// Só o Google: usado para completar a sinopse de livros já cadastrados. Lança erro se a base não respondeu.
+export const buscarGoogle = isbn => fontes['Google Books'](isbn);
 // Consulta as três bases e completa os campos que faltam em uma com os da outra.
 export async function buscar(isbn) {
   const br = /^978(85|65)/.test(isbn);
@@ -63,6 +65,7 @@ export async function buscar(isbn) {
   });
   if (foto) dados.capa = foto;
   dados.capaTentada = foto !== null;
+  dados.sinopseTentada = !falhas.includes('Google Books');
   const tit = `${dados.titulo || ''} ${dados.subtitulo || ''}`;
   const ed = tit.match(/(\d{1,3})\s*[ªºa]?\.?\s*ed(?:i[cç][aã]o|\b)/i); if (ed) dados.edicao = ed[1];
   const vol = tit.match(/\b(?:vol(?:ume)?|v)\b\.?\s*(\d{1,3}|[IVXLC]+)\b/i); if (vol) dados.volume = vol[1];

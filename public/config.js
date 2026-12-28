@@ -9,5 +9,6 @@ window.BIBLIOTECA_CONFIG = {
     messagingSenderId: "617385686674",
     appId: "1:617385686674:web:cb4d559ccbee58366d984b"
   },
-  googleBooksKey: ""
+  // Chave só para o Google Books e só a partir deste site.
+  googleBooksKey: "AIzaSyD0dQCiMpQuqYOiZvzutanJ5ltbEfagIVk"
 };

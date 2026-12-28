@@ -1,5 +1,5 @@
 import { normalizar, numeroVolume } from './isbn.js';
-import { buscar, buscarCapa } from './busca.js';
+import { buscar, buscarCapa, buscarGoogle } from './busca.js';
 import { local, livrosDoAparelho, limparAparelho } from './dados.js';
 import { lerQuadro, lerFoto } from './leitor.js';
 import { A, ver, cor, capa as capaDe, nome as nomeV, esc, chave, capaOk, hs, sugerirArea, semImagemQuebrada, reduzirFoto } from './visual.js';
@@ -57,6 +57,12 @@ async function capasQueFaltam() {
       const c = await buscarCapa(isbn), l = livros.find(y => y.id === id);
       if (c === null) continue;
       if (l && !l.capa) await gravar({ ...l, capa: c, capaTentada: true });
+    }
+    if (cfg.googleBooksKey) for (const { id, isbn } of livros.filter(l => l.isbn && !l.sinopse && !l.sinopseTentada && l.status !== 'pendente')) {
+      const g = await buscarGoogle(isbn), l = livros.find(y => y.id === id); if (!l) continue;
+      const m = { ...l, sinopseTentada: true };
+      for (const c of ['sinopse', 'paginas', 'assunto', 'idioma']) if (g?.[c] && !m[c]) { m[c] = g[c]; if (c === 'sinopse') m.sinopseFonte = 'Google Books'; }
+      await gravar(m);
     }
   } catch (e) { console.error(e); } finally { procurando = false; }
 }
