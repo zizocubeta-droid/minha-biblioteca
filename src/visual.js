@@ -31,11 +31,6 @@ export function arte(b){const[c,d,x,k,q]=cor(b),h=hs(b.t),L=linhas(b.t,Math.max(
 
 // A capa original cobre a desenhada; se a imagem falhar, a desenhada continua lá.
 export const capa = b => arte(b) + (capaOk(b.l?.capa) ? `<img src="${esc(b.l.capa)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '');
-export async function reduzirFoto(arquivo) {
-  const b = await createImageBitmap(arquivo, { imageOrientation: 'from-image' }), k = Math.min(1, 520 / Math.max(b.width, b.height)), c = document.createElement('canvas');
-  c.width = b.width * k; c.height = b.height * k; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close();
-  return c.toDataURL('image/jpeg', .74);
-}
 export function semImagemQuebrada(raiz) { raiz.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.remove(); }, true); }
 const JUR = /\b(direito|juridic|processo (civil|penal|do trabalho|administrativo)|processual|codigo (civil|penal|de|tributario|eleitoral)|vade mecum|tributari|previdenciari|constitucional|constituicao|jurisprudencia|law|legislacao|stf|stj|magistratura|sentenca|execucao fiscal|mandado de seguranca)/;
 const EDJ = /\b(forense|metodo|juspodivm|jus podivm|revista dos tribunais|malheiros|saraiva jur|del rey|lumen juris|verbo juridico|impetus|foco)\b/;

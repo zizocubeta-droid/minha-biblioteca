@@ -1,4 +1,4 @@
-const V = 'aa1c6cde50', APP = 'app-' + V, CAPAS = 'capas';
+const V = '2e7b7fad26', APP = 'app-' + V, CAPAS = 'capas';
 const ARQ = ["./","./app.css","./app.js","./archivo.woff2","./config.js","./icone-192.png","./icone-512.png","./index.html","./manifest.webmanifest","./nuvem.js","./zxing_reader.wasm"];
 self.addEventListener('install', e => e.waitUntil(caches.open(APP).then(c => c.addAll(ARQ.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
